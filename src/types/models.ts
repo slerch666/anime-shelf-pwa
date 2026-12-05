@@ -1,0 +1,102 @@
+export type ReleaseFormat = '4K UHD' | 'Blu-ray' | 'DVD' | 'Multi' | 'Other';
+
+export type RegionCode = 'US' | 'JP' | 'UK' | 'Free' | 'Other';
+
+export type ReleaseStatus = 'owned' | 'preordered' | 'wishlist' | 'skip';
+
+export type CollectionSource = 'calendar' | 'manual' | 'scan' | 'import';
+
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+export interface RawAnimeReleaseData {
+  series: Array<[string, string, string, string]>;
+  publishers: string[];
+  data: Array<
+    [
+      number, // 0: series index
+      string, // 1: store link
+      number, // 2: publisher index
+      string, // 3: title
+      string, // 4: volume
+      number, // 5: format enum index (0='', 1=4K UHD, 2=Blu-ray, 3=DVD, 4=Multi)
+      string, // 6: code (UPC or catalog)
+      string, // 7: YYYY-MM-DD (0001-01-01 = undated sentinel)
+      string, // 8: catalog
+      string, // 9: region
+      string  // 10: edition
+    ]
+  >;
+}
+
+export interface CalendarRelease {
+  id: string;
+  seriesKey: string;
+  seriesTitle: string;
+  title: string;
+  volume: string;
+  distributor: string;
+  format: ReleaseFormat;
+  upc: string;
+  catalog: string;
+  region: RegionCode;
+  rawRegion: string;
+  edition: string;
+  date: string; // YYYY-MM-DD
+  isUndated: boolean;
+  link: string;
+  origin: string;
+  category: string;
+  isLiveAction: boolean;
+  normalizedBaseTitle: string;
+}
+
+export interface CollectionItem {
+  id: string;
+  status: ReleaseStatus;
+  source: CollectionSource;
+  calendarId?: string;
+  seriesKey?: string;
+  title: string;
+  normalizedTitle: string;
+  distributor: string;
+  format: ReleaseFormat;
+  edition: string;
+  region: RegionCode;
+  upc: string;
+  catalog: string;
+  releaseDate: string;
+  storeUrl: string;
+  purchaseDate: string;
+  pricePaid: string;
+  currency: string;
+  purchaseStore: string;
+  notes: string;
+  isLiveAction?: boolean;
+  createdAt: string;
+  updatedAt: string;
+  deleted?: boolean;
+}
+
+export interface AppSettings {
+  dataUrl: string;
+  theme: ThemePreference;
+  hideLiveAction: boolean;
+  hideOwned: boolean;
+  hideSkipped: boolean;
+  googleClientId: string;
+  spreadsheetId: string;
+  autoSync: boolean;
+  lastSyncedAt: string;
+}
+
+export interface SyncStatusState {
+  state: 'idle' | 'syncing' | 'synced' | 'error' | 'offline';
+  message?: string;
+  lastStats?: {
+    pushed: number;
+    pulled: number;
+    total: number;
+  };
+}
+
+export type ActiveTab = 'calendar' | 'collection' | 'scan' | 'import' | 'settings';

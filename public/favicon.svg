@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Anime Shelf Icon">
+  <rect width="512" height="512" rx="108" fill="#1e2433" />
+  <rect x="44" y="44" width="424" height="424" rx="82" fill="none" stroke="#31394d" stroke-width="6" />
+  <!-- Shelf base bar -->
+  <rect x="96" y="380" width="320" height="22" rx="11" fill="#d44527" />
+  <!-- Stylized archival disc & case -->
+  <rect x="122" y="106" width="52" height="252" rx="10" fill="#f5efe6" />
+  <rect x="134" y="140" width="28" height="42" rx="4" fill="#d44527" />
+  <circle cx="300" cy="232" r="122" fill="#f5efe6" />
+  <circle cx="300" cy="232" r="88" fill="none" stroke="#c8beb0" stroke-width="4" />
+  <circle cx="300" cy="232" r="46" fill="#d44527" />
+  <circle cx="300" cy="232" r="20" fill="#1e2433" />
+</svg>
