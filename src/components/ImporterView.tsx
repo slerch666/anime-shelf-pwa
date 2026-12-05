@@ -4,6 +4,8 @@ import {
   ArrowRight,
   CheckCircle2,
   FileSpreadsheet,
+  Search,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import type {
@@ -35,7 +37,7 @@ interface ImporterViewProps {
 }
 
 type Step = 'upload' | 'map' | 'preview' | 'done';
-type PreviewFilter = 'all' | 'new' | 'duplicates' | 'calendar';
+type PreviewFilter = 'all' | 'anime' | 'new' | 'duplicates' | 'calendar';
 
 const PRESET_OPTIONS: Array<{ value: ImportFormatPreset; label: string }> = [
   { value: 'auto', label: 'Auto-Detect Format' },
@@ -72,6 +74,7 @@ export const ImporterView: React.FC<ImporterViewProps> = ({
 
   const [previewRows, setPreviewRows] = useState<ImportPreviewRow[]>([]);
   const [previewFilter, setPreviewFilter] = useState<PreviewFilter>('all');
+  const [previewSearch, setPreviewSearch] = useState('');
   const [strategy, setStrategy] = useState<DuplicateStrategy>('skip');
   const [result, setResult] = useState<ApplyImportResult | null>(null);
 
@@ -116,6 +119,7 @@ export const ImporterView: React.FC<ImporterViewProps> = ({
     setParseError('');
     const rows = buildImportPreview(rawRows, mapping, defaults, collection, releases);
     setPreviewRows(rows);
+    setPreviewSearch('');
     setStep('preview');
   };
 
@@ -124,6 +128,7 @@ export const ImporterView: React.FC<ImporterViewProps> = ({
     let dupBarcode = 0;
     let dupTitle = 0;
     let calMatches = 0;
+    let likelyAnime = 0;
     let selected = 0;
 
     for (const r of previewRows) {
@@ -131,20 +136,27 @@ export const ImporterView: React.FC<ImporterViewProps> = ({
       else if (r.duplicateReason.startsWith('barcode')) dupBarcode++;
       else dupTitle++;
       if (r.matchedCalendarId) calMatches++;
+      if (r.likelyAnime) likelyAnime++;
       if (r.selected) selected++;
     }
 
-    return { isNew, dupBarcode, dupTitle, calMatches, selected };
+    return { isNew, dupBarcode, dupTitle, calMatches, likelyAnime, selected };
   }, [previewRows]);
 
   const visiblePreviewRows = useMemo(() => {
+    const q = previewSearch.trim().toLowerCase();
     return previewRows.filter((row) => {
-      if (previewFilter === 'new') return row.duplicateReason === 'none';
-      if (previewFilter === 'duplicates') return row.duplicateReason !== 'none';
-      if (previewFilter === 'calendar') return Boolean(row.matchedCalendarId);
+      if (previewFilter === 'anime' && !row.likelyAnime) return false;
+      if (previewFilter === 'new' && row.duplicateReason !== 'none') return false;
+      if (previewFilter === 'duplicates' && row.duplicateReason === 'none') return false;
+      if (previewFilter === 'calendar' && !row.matchedCalendarId) return false;
+      if (q) {
+        const hay = `${row.item.title} ${row.item.distributor} ${row.genres} ${row.item.upc} ${row.item.catalog} ${row.item.purchaseStore}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
-  }, [previewRows, previewFilter]);
+  }, [previewRows, previewFilter, previewSearch]);
 
   const toggleRowSelected = (rowIndex: number) => {
     setPreviewRows((prev) =>
@@ -157,6 +169,16 @@ export const ImporterView: React.FC<ImporterViewProps> = ({
     setPreviewRows((prev) =>
       prev.map((r) => (visibleSet.has(r.rowIndex) ? { ...r, selected: value } : r))
     );
+  };
+
+  const selectOnlyLikelyAnime = () => {
+    setPreviewRows((prev) =>
+      prev.map((r) => ({
+        ...r,
+        selected: r.likelyAnime && r.duplicateReason === 'none',
+      }))
+    );
+    setPreviewFilter('anime');
   };
 
   const handleCommit = () => {
@@ -172,6 +194,7 @@ export const ImporterView: React.FC<ImporterViewProps> = ({
     setFilename('');
     setParseError('');
     setPreviewRows([]);
+    setPreviewSearch('');
     setResult(null);
   };
 
@@ -392,8 +415,8 @@ export const ImporterView: React.FC<ImporterViewProps> = ({
             <div>
               <h2>Review &amp; Deduplicate</h2>
               <p className="page-subtitle">
-                {previewCounts.isNew} new · {previewCounts.dupBarcode} barcode duplicates ·{' '}
-                {previewCounts.dupTitle} title duplicates · {previewCounts.calMatches} calendar matches
+                {previewCounts.isNew} new · {previewCounts.likelyAnime} likely anime ·{' '}
+                {previewCounts.dupBarcode + previewCounts.dupTitle} duplicates · {previewCounts.calMatches} calendar matches
               </p>
             </div>
 
@@ -415,11 +438,37 @@ export const ImporterView: React.FC<ImporterViewProps> = ({
             </div>
           </div>
 
+          <div className="filter-row">
+            <div className="search-wrap">
+              <Search size={16} />
+              <input
+                type="search"
+                className="input search-input"
+                placeholder="Filter preview by title, studio, genre, or barcode..."
+                value={previewSearch}
+                onChange={(e) => setPreviewSearch(e.target.value)}
+                aria-label="Filter import preview"
+              />
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={selectOnlyLikelyAnime}
+              disabled={previewCounts.likelyAnime === 0}
+              title="Checks only non-duplicate rows detected as anime and unchecks non-anime movies"
+            >
+              <Sparkles size={14} />
+              Select Only Likely Anime ({previewCounts.likelyAnime})
+            </button>
+          </div>
+
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
             <div className="chip-group">
               {(
                 [
                   ['all', `All (${previewRows.length})`],
+                  ['anime', `Likely Anime (${previewCounts.likelyAnime})`],
                   ['new', `New (${previewCounts.isNew})`],
                   ['duplicates', `Duplicates (${previewCounts.dupBarcode + previewCounts.dupTitle})`],
                   ['calendar', `Calendar Match (${previewCounts.calMatches})`],
@@ -470,8 +519,13 @@ export const ImporterView: React.FC<ImporterViewProps> = ({
                     </td>
                     <td>
                       <div style={{ fontWeight: 600 }}>{row.item.title}</div>
+                      {(row.item.distributor || row.genres) && (
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                          {[row.item.distributor, row.genres].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
                       {row.item.purchaseStore && (
-                        <div style={{ fontSize: '0.77rem', color: 'var(--text-secondary)' }}>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                           {row.item.purchaseStore}
                           {row.item.pricePaid ? ` · ${row.item.pricePaid} ${row.item.currency}` : ''}
                         </div>
@@ -494,6 +548,14 @@ export const ImporterView: React.FC<ImporterViewProps> = ({
                         ) : (
                           <span className="tag tag-live">
                             Dup ({row.duplicateReason.replace('_', ' ')})
+                          </span>
+                        )}
+                        {row.likelyAnime && (
+                          <span
+                            className="tag tag-uhd"
+                            title={row.animeReasons.join(', ')}
+                          >
+                            Anime ({row.animeReasons[0]})
                           </span>
                         )}
                         {row.matchedCalendarId && (

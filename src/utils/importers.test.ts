@@ -182,5 +182,58 @@ My Neighbor Totoro,0826663181449,Blu-ray,GKIDS Store,22.99,With slipcover
     expect(preview[0].item.region).toBe('JP');
     expect(preview[0].item.currency).toBe('JPY');
     expect(preview[0].item.pricePaid).toBe('18500');
+    expect(preview[0].likelyAnime).toBe(true);
+    expect(preview[0].animeReasons).toContain('JP JAN');
+  });
+
+  it('flags anime vs non-anime discs in mixed My Movies XML exports using Genres, Studios, Calendar, and JAN', () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+<Titles>
+  <Title>
+    <LocalTitle>The Matrix</LocalTitle>
+    <Barcode>085391163022</Barcode>
+    <Type>4K Ultra HD</Type>
+    <Studios><Studio>Warner Bros.</Studio></Studios>
+    <Genres><Genre>Action</Genre><Genre>Sci-Fi</Genre></Genres>
+  </Title>
+  <Title>
+    <LocalTitle>Cowboy Bebop: The Movie</LocalTitle>
+    <Barcode>043396095953</Barcode>
+    <Type>Blu-ray</Type>
+    <Studios><Studio>Sony Pictures</Studio></Studios>
+    <Genres><Genre>Anime</Genre><Genre>Sci-Fi</Genre></Genres>
+  </Title>
+  <Title>
+    <LocalTitle>Redline</LocalTitle>
+    <Barcode>013132601236</Barcode>
+    <Type>Blu-ray</Type>
+    <Studios><Studio>Madhouse</Studio></Studios>
+    <Genres><Genre>Action</Genre></Genres>
+  </Title>
+</Titles>`;
+
+    const parsed = parseImportSource(xml, 'all-discs.xml', 'auto');
+    const mapping = autoMapColumns(parsed.headers, 'mymovies_xml');
+    expect(mapping.genres).toBe('Genres');
+
+    const preview = buildImportPreview(
+      parsed.rows,
+      mapping,
+      { status: 'owned', format: 'Blu-ray', region: 'US', currency: 'USD' },
+      [],
+      SAMPLE_CALENDAR
+    );
+
+    expect(preview).toHaveLength(3);
+    expect(preview[0].item.title).toBe('The Matrix');
+    expect(preview[0].likelyAnime).toBe(false);
+
+    expect(preview[1].item.title).toBe('Cowboy Bebop: The Movie');
+    expect(preview[1].likelyAnime).toBe(true);
+    expect(preview[1].animeReasons).toContain('Genre: Anime');
+
+    expect(preview[2].item.title).toBe('Redline');
+    expect(preview[2].likelyAnime).toBe(true);
+    expect(preview[2].animeReasons).toContain('Anime Label');
   });
 });

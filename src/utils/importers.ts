@@ -31,6 +31,7 @@ export type TargetFieldKey =
   | 'edition'
   | 'region'
   | 'distributor'
+  | 'genres'
   | 'status'
   | 'purchaseDate'
   | 'pricePaid'
@@ -56,6 +57,9 @@ export interface ImportPreviewRow {
   rowIndex: number;
   selected: boolean;
   item: CollectionItem;
+  genres: string;
+  likelyAnime: boolean;
+  animeReasons: string[];
   duplicateReason: DuplicateReason;
   matchedExistingId?: string;
   matchedExistingTitle?: string;
@@ -71,6 +75,7 @@ export const TARGET_FIELDS: Array<{ key: TargetFieldKey; label: string; required
   { key: 'edition', label: 'Edition (SteelBook / LE / etc.)' },
   { key: 'region', label: 'Region (US / JP / UK / Free)' },
   { key: 'distributor', label: 'Distributor / Studio' },
+  { key: 'genres', label: 'Genres / Categories (Anime filter)' },
   { key: 'status', label: 'Status (Owned / Pre-ordered / Wishlist)' },
   { key: 'purchaseDate', label: 'Purchase Date' },
   { key: 'pricePaid', label: 'Price Paid' },
@@ -87,8 +92,9 @@ const FIELD_ALIASES: Record<TargetFieldKey, string[]> = {
   format: ['format', 'type', 'mediatype', 'media type', 'disctype', 'disc type'],
   edition: ['edition', 'editionname', 'edition name', 'variant', 'packaging', 'boxset', 'box set'],
   region: ['region', 'country', 'regioncode', 'region code', 'territory', 'market'],
-  distributor: ['distributor', 'studio', 'publisher', 'label', 'brand'],
-  status: ['status', 'collectionstatus', 'collection status', 'group', 'category', 'owned'],
+  distributor: ['distributor', 'studio', 'studios', 'publisher', 'label', 'brand'],
+  genres: ['genres', 'genre', 'categories', 'category', 'tags', 'tag'],
+  status: ['status', 'collectionstatus', 'collection status', 'group', 'owned'],
   purchaseDate: ['purchasedate', 'purchase date', 'dateadded', 'date added', 'boughtdate', 'bought date', 'acquired'],
   pricePaid: ['purchaseprice', 'purchase price', 'pricepaid', 'price paid', 'price', 'cost', 'paid'],
   currency: ['currency', 'curr'],
@@ -211,6 +217,29 @@ function getDirectElementText(parent: Element, tagNames: string[]): string {
   return '';
 }
 
+function extractXmlList(block: string, itemTag: string): string[] {
+  const re = new RegExp(`<${itemTag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${itemTag}>`, 'gi');
+  const values: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(block)) !== null) {
+    const val = decodeXmlEntities(m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
+    if (val) values.push(val);
+  }
+  return values;
+}
+
+function getJoinedTagTexts(parent: Element, itemTagNames: string[]): string {
+  const values: string[] = [];
+  for (const tag of itemTagNames) {
+    const els = parent.getElementsByTagName(tag);
+    for (const el of Array.from(els)) {
+      const val = (el.textContent || '').trim();
+      if (val && !values.includes(val)) values.push(val);
+    }
+  }
+  return values.join(', ');
+}
+
 export function parseMyMoviesXml(xmlText: string): Array<Record<string, string>> {
   const cleaned = xmlText.replace(/^\uFEFF/, '').trim();
   const xmlFields = [
@@ -251,7 +280,8 @@ export function parseMyMoviesXml(xmlText: string): Array<Record<string, string>>
           row.Type = getDirectElementText(el, ['Type', 'MediaType']);
           row.Country = getDirectElementText(el, ['Country', 'Region']);
           row.Edition = getDirectElementText(el, ['Edition']);
-          row.Studio = getDirectElementText(el, ['Studio', 'Studios']);
+          row.Studio = getJoinedTagTexts(el, ['Studio']) || getDirectElementText(el, ['Studios']);
+          row.Genres = getJoinedTagTexts(el, ['Genre', 'Category']) || getDirectElementText(el, ['Genres', 'Categories']);
           row.PurchaseDate = getDirectElementText(el, ['PurchaseDate']);
           row.PurchasePrice = getDirectElementText(el, ['PurchasePrice']);
           row.PurchasePlace = getDirectElementText(el, ['PurchasePlace']);
@@ -273,9 +303,23 @@ export function parseMyMoviesXml(xmlText: string): Array<Record<string, string>>
       const val = extractXmlTag(block, tag);
       if (val) row[tag] = val;
     }
+    const studioList = extractXmlList(block, 'Studio');
+    if (studioList.length > 0) row.Studio = studioList.join(', ');
+    else if (!row.Studio && row.Studios) row.Studio = row.Studios;
+
+    const genreList = [
+      ...extractXmlList(block, 'Genre'),
+      ...extractXmlList(block, 'Category'),
+    ];
+    if (genreList.length > 0) {
+      row.Genres = Array.from(new Set(genreList)).join(', ');
+    } else {
+      const fallbackGenres = extractXmlTag(block, 'Genres') || extractXmlTag(block, 'Categories');
+      if (fallbackGenres) row.Genres = fallbackGenres;
+    }
+
     if (!row.LocalTitle && row.OriginalTitle) row.LocalTitle = row.OriginalTitle;
     if (!row.Type && row.MediaType) row.Type = row.MediaType;
-    if (!row.Studio && row.Studios) row.Studio = row.Studios;
     if (!row.Notes && row.Description) row.Notes = row.Description;
     if (!row.ReleaseDate && row.ProductionYear) row.ReleaseDate = row.ProductionYear;
     if (row.LocalTitle || row.OriginalTitle || row.Barcode) {
@@ -496,6 +540,7 @@ export function buildImportPreview(
     const catalog = get('catalog');
     const edition = extractEditionHint(get('edition'), title);
     const distributor = get('distributor');
+    const genres = get('genres');
     const status = normalizeImportedStatus(get('status'), defaults.status);
     const purchaseDate = normalizeDateString(get('purchaseDate'));
     const releaseDate = normalizeDateString(get('releaseDate'));
@@ -547,6 +592,14 @@ export function buildImportPreview(
     }
     batchTitleKeys.add(titleKey);
 
+    const resolvedDistributor = distributor || calMatch?.distributor || '';
+    const animeReasons = detectAnimeSignals({
+      calMatch,
+      genres,
+      distributor: resolvedDistributor,
+      barcodeType: barcodeInfo.type,
+    });
+
     const item: CollectionItem = {
       id: makeItemId(),
       status,
@@ -555,7 +608,7 @@ export function buildImportPreview(
       seriesKey: calMatch?.seriesKey,
       title,
       normalizedTitle: baseTitle,
-      distributor: distributor || calMatch?.distributor || '',
+      distributor: resolvedDistributor,
       format,
       edition: edition || calMatch?.edition || '',
       region,
@@ -577,6 +630,9 @@ export function buildImportPreview(
       rowIndex: idx + 1,
       selected: duplicateReason === 'none',
       item,
+      genres,
+      likelyAnime: animeReasons.length > 0,
+      animeReasons,
       duplicateReason,
       matchedExistingId: matchedExisting?.id,
       matchedExistingTitle: matchedExisting?.title,
@@ -586,6 +642,32 @@ export function buildImportPreview(
   });
 
   return preview;
+}
+
+const ANIME_GENRE_RE = /\banime\b|japanese\s+animation/i;
+const ANIME_STUDIO_LABEL_RE =
+  /\b(?:gkids|sentai(?:\s+filmworks)?|crunchyroll|funimation|discotek|aniplex|viz\s*media|anime\s+limited|alltheanime|all\s+the\s+anime|mvm|media\s+blasters|animeigo|right\s*stuf|nozomi|section23|maiden\s+japan|bandai\s+(?:visual|entertainment)|geneon|adv\s+films|manga\s+entertainment|studio\s+ghibli|kyoto\s+animation|madhouse|ufotable|mappa|wit\s+studio|bones|studio\s+trigger|production\s+i\.?g\.?|science\s+saru|studio\s+chizu|studio\s+khara|studio\s+ponoc|toei\s+animation|sunrise|cloverworks|a-1\s+pictures|shaft|gainax|p\.?a\.?\s*works|comix\s+wave|nippon\s+animation|tms\s+entertainment)\b/i;
+
+export function detectAnimeSignals(input: {
+  calMatch?: CalendarRelease;
+  genres: string;
+  distributor: string;
+  barcodeType: string;
+}): string[] {
+  const reasons: string[] = [];
+  if (input.calMatch && !input.calMatch.isLiveAction) {
+    reasons.push('Calendar');
+  }
+  if (input.genres && ANIME_GENRE_RE.test(input.genres)) {
+    reasons.push('Genre: Anime');
+  }
+  if (input.distributor && ANIME_STUDIO_LABEL_RE.test(input.distributor)) {
+    reasons.push('Anime Label');
+  }
+  if (input.barcodeType === 'JAN (Japan)') {
+    reasons.push('JP JAN');
+  }
+  return reasons;
 }
 
 export interface ApplyImportResult {
