@@ -20,6 +20,7 @@ import {
   findExactCollectionMatch,
   findOtherOwnedEditions,
 } from '../services/calendarService';
+import { formatJpyWithUsd } from '../services/fxService';
 
 interface CalendarViewProps {
   releases: CalendarRelease[];
@@ -29,6 +30,7 @@ interface CalendarViewProps {
   fromCache: boolean;
   fetchedAt: string;
   settings: AppSettings;
+  jpyToUsd: number | null;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onRefresh: () => void;
   onSetStatus: (release: CalendarRelease, status: ReleaseStatus) => void;
@@ -80,6 +82,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   fromCache,
   fetchedAt,
   settings,
+  jpyToUsd,
   onUpdateSettings,
   onRefresh,
   onSetStatus,
@@ -111,6 +114,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
     const list = releases.filter((rel) => {
       if (settings.hideLiveAction && rel.isLiveAction) return false;
+      if (settings.onlyEngSubs && rel.region === 'JP' && rel.subs !== 'eng') return false;
 
       if (dateWindow === 'upcoming') {
         if (rel.isUndated || rel.date < upcomingThreshold) return false;
@@ -133,7 +137,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       if (settings.hideSkipped && exact?.status === 'skip') return false;
 
       if (q) {
-        const hay = `${rel.title} ${rel.seriesTitle} ${rel.distributor} ${rel.upc} ${rel.catalog} ${rel.edition}`.toLowerCase();
+        const hay = `${rel.title} ${rel.seriesTitle} ${rel.englishSeriesTitle} ${rel.englishTitle} ${rel.distributor} ${rel.upc} ${rel.catalog} ${rel.edition}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -163,6 +167,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     settings.hideLiveAction,
     settings.hideOwned,
     settings.hideSkipped,
+    settings.onlyEngSubs,
     upcomingThreshold,
   ]);
 
@@ -371,6 +376,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               />
               Hide Skipped
             </label>
+            <label className="toggle-label" title="Filter Japanese releases to discs confirmed to have English subtitles">
+              <input
+                type="checkbox"
+                checked={settings.onlyEngSubs}
+                onChange={(e) => onUpdateSettings({ onlyEngSubs: e.target.checked })}
+              />
+              JP Eng Subs Only
+            </label>
           </div>
         </div>
 
@@ -432,19 +445,41 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                       <div className="release-body">
                         <div className="release-title">{rel.title}</div>
+                        {rel.englishSeriesTitle &&
+                          rel.englishSeriesTitle.toLowerCase() !== rel.title.toLowerCase() && (
+                            <div className="release-subtitle-en">{rel.englishSeriesTitle}</div>
+                          )}
 
                         <div className="release-meta">
                           <span>{rel.distributor}</span>
-                          {rel.upc && <span className="mono">UPC {rel.upc}</span>}
-                          {!rel.upc && rel.catalog && <span className="mono">{rel.catalog}</span>}
+                          {rel.price != null && rel.currency === 'JPY' && (
+                            <span className="release-price">
+                              {formatJpyWithUsd(rel.price, jpyToUsd)}
+                            </span>
+                          )}
+                          {rel.upc && (
+                            <span className="mono">
+                              {rel.region === 'JP' ? 'JAN' : 'UPC'} {rel.upc}
+                            </span>
+                          )}
+                          {rel.catalog && <span className="mono">{rel.catalog}</span>}
                         </div>
 
                         <div className="tags-row">
                           <span className={`tag ${rel.format === '4K UHD' ? 'tag-uhd' : ''}`}>
                             {rel.format}
                           </span>
-                          <span className="tag tag-region">Region {rel.region}</span>
+                          <span className="tag tag-region">
+                            Region {rel.region}
+                            {rel.discRegion ? ` · ${rel.discRegion}` : ''}
+                          </span>
                           {rel.edition && <span className="tag tag-edition">{rel.edition}</span>}
+                          {rel.subs === 'eng' && (
+                            <span className="tag tag-subs">eng-subs</span>
+                          )}
+                          {rel.region === 'JP' && rel.subs === 'none' && (
+                            <span className="tag tag-nosubs">No Eng Subs</span>
+                          )}
                           {rel.isLiveAction && <span className="tag tag-live">Live-Action</span>}
                           {rel.category && rel.category !== 'TV' && !rel.isLiveAction && (
                             <span className="tag">{rel.category}</span>
@@ -529,6 +564,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               Details
                             </button>
                           )}
+                          {rel.altLink && (
+                            <a
+                              href={rel.altLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn btn-sm"
+                              title="Order internationally on CDJapan"
+                            >
+                              CDJapan
+                              <ExternalLink size={13} />
+                            </a>
+                          )}
                           {rel.link && (
                             <a
                               href={rel.link}
@@ -536,7 +583,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               rel="noopener noreferrer"
                               className="btn btn-sm"
                             >
-                              {isPreorder ? 'Pre-order' : 'Buy'}
+                              {rel.altLink ? 'Rakuten' : isPreorder ? 'Pre-order' : 'Buy'}
                               <ExternalLink size={13} />
                             </a>
                           )}

@@ -20,6 +20,11 @@ import type {
 } from './types/models';
 import { fetchCalendarReleases } from './services/calendarService';
 import {
+  fetchJpyToUsdRate,
+  getCachedJpyToUsdRate,
+  type FxRateInfo,
+} from './services/fxService';
+import {
   getActiveCollection,
   loadCollection,
   loadSettings,
@@ -60,6 +65,7 @@ export const App: React.FC = () => {
   const [calError, setCalError] = useState<string | undefined>(undefined);
   const [fromCache, setFromCache] = useState(false);
   const [fetchedAt, setFetchedAt] = useState('');
+  const [fxRate, setFxRate] = useState<FxRateInfo | null>(() => getCachedJpyToUsdRate());
 
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -88,6 +94,17 @@ export const App: React.FC = () => {
     }
     return undefined;
   }, [settings.theme]);
+
+  // Fetch live JPY -> USD exchange rate (cached 12h in localStorage)
+  useEffect(() => {
+    let active = true;
+    fetchJpyToUsdRate().then((info) => {
+      if (active && info) setFxRate(info);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Monitor network online/offline status
   useEffect(() => {
@@ -265,7 +282,7 @@ export const App: React.FC = () => {
           upc: release.upc,
           catalog: release.catalog,
           releaseDate: release.isUndated ? '' : release.date,
-          storeUrl: release.link,
+          storeUrl: release.altLink || release.link,
           purchaseDate: status === 'owned' ? now.slice(0, 10) : '',
           pricePaid: '',
           currency: release.region === 'UK' ? 'GBP' : release.region === 'JP' ? 'JPY' : 'USD',
@@ -418,8 +435,14 @@ export const App: React.FC = () => {
             fromCache={fromCache}
             fetchedAt={fetchedAt}
             settings={settings}
+            jpyToUsd={fxRate?.rate ?? null}
             onUpdateSettings={updateSettings}
-            onRefresh={() => loadFeed(settings.dataUrl, true)}
+            onRefresh={() => {
+              loadFeed(settings.dataUrl, true);
+              fetchJpyToUsdRate(true).then((info) => {
+                if (info) setFxRate(info);
+              });
+            }}
             onSetStatus={handleSetCalendarStatus}
             onEditItem={(item) =>
               setModalState({ isOpen: true, mode: 'edit', initial: item })
@@ -430,6 +453,7 @@ export const App: React.FC = () => {
         {activeTab === 'collection' && (
           <CollectionView
             items={collection}
+            jpyToUsd={fxRate?.rate ?? null}
             onAddCustom={() =>
               setModalState({
                 isOpen: true,

@@ -14,9 +14,11 @@ import type {
   ReleaseStatus,
 } from '../types/models';
 import { downloadTextFile, exportCollectionToCsv } from '../services/storage';
+import { formatJpyWithUsd } from '../services/fxService';
 
 interface CollectionViewProps {
   items: CollectionItem[];
+  jpyToUsd?: number | null;
   onAddCustom: () => void;
   onEditItem: (item: CollectionItem) => void;
   onDeleteItem: (id: string) => void;
@@ -28,6 +30,7 @@ type SortMode = 'recent' | 'title' | 'purchase_date' | 'release_date';
 
 export const CollectionView: React.FC<CollectionViewProps> = ({
   items,
+  jpyToUsd = null,
   onAddCustom,
   onEditItem,
   onDeleteItem,
@@ -326,7 +329,11 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
                   </div>
                   <div>
                     <strong>Paid:</strong>{' '}
-                    {item.pricePaid ? `${item.pricePaid} ${item.currency}` : '—'}
+                    {item.pricePaid
+                      ? item.currency === 'JPY' && Number.isFinite(Number(item.pricePaid))
+                        ? formatJpyWithUsd(Number(item.pricePaid), jpyToUsd)
+                        : `${item.pricePaid} ${item.currency}`
+                      : '—'}
                   </div>
                   {item.purchaseStore && (
                     <div style={{ gridColumn: '1 / -1' }}>

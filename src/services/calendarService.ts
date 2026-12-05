@@ -43,12 +43,21 @@ export function parseCalendarData(raw: RawAnimeReleaseData): CalendarRelease[] {
     const rawCatalog = (row[8] || '').trim();
     const rawRegion = (row[9] || '').trim();
     const edition = (row[10] || '').trim();
+    const rawPrice = row[11];
+    const price = typeof rawPrice === 'number' && Number.isFinite(rawPrice) ? rawPrice : null;
+    const currency = (row[12] || '').trim();
+    const rawSubs = (row[13] || '').trim().toLowerCase();
+    const subs = rawSubs === 'eng' || rawSubs === 'none' ? rawSubs : '';
+    const englishTitle = (row[14] || '').trim();
+    const discRegion = (row[15] || '').trim();
+    const altLink = (row[16] || '').trim();
 
     const seriesEntry = raw.series[seriesIdx] || ['', title, 'JP', 'TV'];
     const seriesKey = seriesEntry[0] || normalizeTitle(title);
     const seriesTitle = seriesEntry[1] || title;
     const origin = seriesEntry[2] || 'JP';
     const category = seriesEntry[3] || 'TV';
+    const englishSeriesTitle = (seriesEntry[4] || '').trim();
     const distributor = raw.publishers[pubIdx] || 'Unknown';
     const format = FORMAT_BY_INDEX[formatIdx] || 'Other';
 
@@ -75,6 +84,8 @@ export function parseCalendarData(raw: RawAnimeReleaseData): CalendarRelease[] {
       id,
       seriesKey,
       seriesTitle,
+      englishSeriesTitle,
+      englishTitle,
       title,
       volume,
       distributor,
@@ -83,10 +94,15 @@ export function parseCalendarData(raw: RawAnimeReleaseData): CalendarRelease[] {
       catalog,
       region,
       rawRegion,
+      discRegion,
       edition,
       date,
       isUndated: date === EPOCH_DATE || !date,
       link,
+      altLink,
+      price,
+      currency,
+      subs,
       origin,
       category,
       isLiveAction:
@@ -178,6 +194,12 @@ export function findOtherOwnedEditions(
   release: CalendarRelease,
   collection: CollectionItem[]
 ): CollectionItem[] {
+  const releaseEngBase = release.englishSeriesTitle
+    ? normalizeBaseTitle(release.englishSeriesTitle)
+    : release.englishTitle
+      ? normalizeBaseTitle(release.englishTitle)
+      : '';
+
   return collection.filter((item) => {
     if (item.deleted || item.status !== 'owned') return false;
     if (item.calendarId && item.calendarId === release.id) return false;
@@ -189,6 +211,10 @@ export function findOtherOwnedEditions(
 
     const itemBase = item.normalizedTitle || normalizeBaseTitle(item.title);
     if (itemBase && release.normalizedBaseTitle && itemBase === release.normalizedBaseTitle) {
+      return true;
+    }
+
+    if (itemBase && releaseEngBase && itemBase === releaseEngBase) {
       return true;
     }
 

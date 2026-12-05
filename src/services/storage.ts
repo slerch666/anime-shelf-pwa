@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hideLiveAction: false,
   hideOwned: false,
   hideSkipped: false,
+  onlyEngSubs: false,
   googleClientId: '',
   spreadsheetId: '',
   autoSync: false,
@@ -114,6 +115,7 @@ export function createBackupPayload(
       hideLiveAction: settings.hideLiveAction,
       hideOwned: settings.hideOwned,
       hideSkipped: settings.hideSkipped,
+      onlyEngSubs: settings.onlyEngSubs,
     },
     items,
   };

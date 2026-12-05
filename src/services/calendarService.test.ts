@@ -89,4 +89,69 @@ describe('calendarService', () => {
     // Unrelated film has 0
     expect(findOtherOwnedEditions(lovePop, collection)).toHaveLength(0);
   });
+
+  it('parses Japanese release extras (English series name, JPY price, eng-subs, CDJapan link) and matches US owned editions', () => {
+    const rawWithJp: RawAnimeReleaseData = {
+      series: [
+        ['葬送のフリーレン', '葬送のフリーレン', 'JP', 'TV', "Frieren: Beyond Journey's End"],
+      ],
+      publishers: ['東宝'],
+      data: [
+        [
+          0,
+          'https://books.rakuten.co.jp/rb/17654321/',
+          0,
+          '葬送のフリーレン Vol.1 (初回生産限定版)',
+          '1',
+          2,
+          '4988104138019',
+          '2026-10-21',
+          'TBR-34001D',
+          'JP',
+          'LE',
+          13200,
+          'JPY',
+          'eng',
+          'Frieren Vol.1 [Limited Release]',
+          'Free',
+          'https://www.cdjapan.co.jp/product/TBR-34001D',
+        ],
+      ],
+    };
+
+    const [jp] = parseCalendarData(rawWithJp);
+    expect(jp.region).toBe('JP');
+    expect(jp.englishSeriesTitle).toBe("Frieren: Beyond Journey's End");
+    expect(jp.englishTitle).toBe('Frieren Vol.1 [Limited Release]');
+    expect(jp.price).toBe(13200);
+    expect(jp.currency).toBe('JPY');
+    expect(jp.subs).toBe('eng');
+    expect(jp.discRegion).toBe('Free');
+    expect(jp.altLink).toBe('https://www.cdjapan.co.jp/product/TBR-34001D');
+
+    // Owned US edition of Frieren should be detected as "another edition" of the JP disc
+    const ownedUsFrieren: CollectionItem = {
+      id: 'us-frieren',
+      status: 'owned',
+      source: 'manual',
+      title: "Frieren: Beyond Journey's End",
+      normalizedTitle: 'frierenbeyondjourneysend',
+      distributor: 'Crunchyroll',
+      format: 'Blu-ray',
+      edition: '',
+      region: 'US',
+      upc: '704400109999',
+      catalog: '',
+      releaseDate: '2025-11-01',
+      storeUrl: '',
+      purchaseDate: '2025-11-05',
+      pricePaid: '49.99',
+      currency: 'USD',
+      purchaseStore: 'Crunchyroll',
+      notes: '',
+      createdAt: '2025-11-05T00:00:00Z',
+      updatedAt: '2025-11-05T00:00:00Z',
+    };
+    expect(findOtherOwnedEditions(jp, [ownedUsFrieren])).toHaveLength(1);
+  });
 });
