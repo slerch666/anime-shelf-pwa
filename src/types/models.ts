@@ -97,6 +97,7 @@ export interface AppSettings {
   theme: ThemePreference;
   hideLiveAction: boolean;
   hideOwned: boolean;
+  hidePreordered: boolean;
   hideSkipped: boolean;
   onlyEngSubs: boolean;
   googleClientId: string;

@@ -134,6 +134,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
       const exact = findExactCollectionMatch(rel, collection);
       if (settings.hideOwned && exact?.status === 'owned') return false;
+      if (settings.hidePreordered && exact?.status === 'preordered') return false;
       if (settings.hideSkipped && exact?.status === 'skip') return false;
 
       if (q) {
@@ -166,6 +167,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     selectedRegions,
     settings.hideLiveAction,
     settings.hideOwned,
+    settings.hidePreordered,
     settings.hideSkipped,
     settings.onlyEngSubs,
     upcomingThreshold,
@@ -367,6 +369,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 onChange={(e) => onUpdateSettings({ hideOwned: e.target.checked })}
               />
               Hide Owned
+            </label>
+            <label className="toggle-label">
+              <input
+                type="checkbox"
+                checked={settings.hidePreordered}
+                onChange={(e) => onUpdateSettings({ hidePreordered: e.target.checked })}
+              />
+              Hide Pre-ordered
             </label>
             <label className="toggle-label">
               <input
