@@ -29,7 +29,8 @@ export interface RawAnimeReleaseData {
       string?,        // 13: subs ('eng' | 'none' | '')
       string?,        // 14: englishTitle (CDJapan English product title)
       string?,        // 15: discRegion ('Free', 'A', etc.)
-      string?         // 16: altLink (CDJapan international buy link)
+      string?,        // 16: altLink (CDJapan international buy link)
+      string?         // 17: titleMT (machine-translated title, only when no official one)
     ]
   >;
 }
@@ -42,6 +43,7 @@ export interface CalendarRelease {
   seriesTitle: string;
   englishSeriesTitle: string;
   englishTitle: string;
+  titleMT: string;
   title: string;
   volume: string;
   distributor: string;
@@ -120,6 +122,8 @@ export interface MaayaRelease {
   id: string;
   sku: string;
   title: string;
+  titleEn: string;
+  titleEnMT: boolean;
   format: ReleaseFormat;
   edition: string;
   date: string;

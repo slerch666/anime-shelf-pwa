@@ -109,7 +109,7 @@ export const MaayaView: React.FC<MaayaViewProps> = ({
         return false;
       }
       if (q) {
-        const hay = `${rel.title} ${rel.format} ${rel.catalog} ${rel.label} ${rel.edition}`.toLowerCase();
+        const hay = `${rel.title} ${rel.titleEn} ${rel.format} ${rel.catalog} ${rel.label} ${rel.edition}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -342,6 +342,12 @@ export const MaayaView: React.FC<MaayaViewProps> = ({
                     )}
                     {rel.title}
                   </div>
+                  {rel.titleEn && (
+                    <div className="release-subtitle-en">
+                      {rel.titleEn}
+                      {rel.titleEnMT && <span className="tag-mt" title="Machine translated">MT</span>}
+                    </div>
+                  )}
 
                   <div className="release-meta">
                     <span>{rel.label}</span>

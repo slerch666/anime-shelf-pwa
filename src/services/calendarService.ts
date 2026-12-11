@@ -51,6 +51,7 @@ export function parseCalendarData(raw: RawAnimeReleaseData): CalendarRelease[] {
     const englishTitle = (row[14] || '').trim();
     const discRegion = (row[15] || '').trim();
     const altLink = (row[16] || '').trim();
+    const titleMT = (row[17] || '').trim();
 
     const seriesEntry = raw.series[seriesIdx] || ['', title, 'JP', 'TV'];
     const seriesKey = seriesEntry[0] || normalizeTitle(title);
@@ -86,6 +87,7 @@ export function parseCalendarData(raw: RawAnimeReleaseData): CalendarRelease[] {
       seriesTitle,
       englishSeriesTitle,
       englishTitle,
+      titleMT,
       title,
       volume,
       distributor,

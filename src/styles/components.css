@@ -995,3 +995,15 @@
 .spin {
   animation: spin 0.9s linear infinite;
 }
+
+.tag-mt {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  border: 1px solid var(--text-secondary);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  vertical-align: middle;
+}

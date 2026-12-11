@@ -138,7 +138,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       if (settings.hideSkipped && exact?.status === 'skip') return false;
 
       if (q) {
-        const hay = `${rel.title} ${rel.seriesTitle} ${rel.englishSeriesTitle} ${rel.englishTitle} ${rel.distributor} ${rel.upc} ${rel.catalog} ${rel.edition}`.toLowerCase();
+        const hay = `${rel.title} ${rel.seriesTitle} ${rel.englishSeriesTitle} ${rel.englishTitle} ${rel.titleMT} ${rel.distributor} ${rel.upc} ${rel.catalog} ${rel.edition}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -455,10 +455,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                       <div className="release-body">
                         <div className="release-title">{rel.title}</div>
-                        {rel.englishSeriesTitle &&
+                        {rel.englishTitle || rel.titleMT ? (
+                          <div className="release-subtitle-en">
+                            {rel.englishTitle || rel.titleMT}
+                            {!rel.englishTitle && (
+                              <span className="tag-mt" title="Machine translated">MT</span>
+                            )}
+                          </div>
+                        ) : (
+                          rel.englishSeriesTitle &&
                           rel.englishSeriesTitle.toLowerCase() !== rel.title.toLowerCase() && (
                             <div className="release-subtitle-en">{rel.englishSeriesTitle}</div>
-                          )}
+                          )
+                        )}
 
                         <div className="release-meta">
                           <span>{rel.distributor}</span>

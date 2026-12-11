@@ -13,7 +13,9 @@ describe('maayaService', () => {
     const rel: MaayaRelease = {
       id: 'hmv:17294928',
       sku: '17294928',
-      title: '坂本真綾30周年記念LIVE Route B',
+      titleEn: '',
+    titleEnMT: true,
+    title: '坂本真綾30周年記念LIVE Route B',
       format: 'Blu-ray',
       edition: '',
       date: '2026-12-09',

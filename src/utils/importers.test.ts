@@ -14,6 +14,7 @@ const SAMPLE_CALENDAR: CalendarRelease[] = [
     seriesTitle: 'My Neighbor Totoro',
     englishSeriesTitle: '',
     englishTitle: '',
+  titleMT: '',
     title: 'My Neighbor Totoro',
     volume: '1',
     distributor: 'GKIDS',

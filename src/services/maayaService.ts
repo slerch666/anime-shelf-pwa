@@ -33,6 +33,8 @@ function normalizeMaayaItem(raw: Partial<MaayaRelease>): MaayaRelease | null {
     id: raw.id || `hmv:${raw.sku}`,
     sku: String(raw.sku),
     title: String(raw.title),
+    titleEn: String(raw.titleEn || ''),
+    titleEnMT: raw.titleEnMT !== false,
     format: fmt,
     edition: raw.edition || '',
     date: raw.date || '',
