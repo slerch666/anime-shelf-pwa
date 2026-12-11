@@ -8,6 +8,7 @@ import {
   Moon,
   ScanBarcode,
   Settings as SettingsIcon,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import type {
@@ -15,6 +16,8 @@ import type {
   AppSettings,
   CalendarRelease,
   CollectionItem,
+  MaayaFeedPayload,
+  MaayaRelease,
   ReleaseStatus,
   SyncStatusState,
 } from './types/models';
@@ -24,6 +27,13 @@ import {
   getCachedJpyToUsdRate,
   type FxRateInfo,
 } from './services/fxService';
+import {
+  fetchMaayaFeed,
+  fireMaayaBrowserNotification,
+  loadCachedMaayaFeed,
+  loadSeenMaayaSkus,
+  saveSeenMaayaSkus,
+} from './services/maayaService';
 import {
   getActiveCollection,
   loadCollection,
@@ -36,8 +46,9 @@ import {
   syncWithGoogleSheets,
 } from './services/googleSheetsSync';
 import { barcodesMatch } from './utils/barcode';
-import { normalizeBaseTitle } from './utils/normalize';
+import { cleanCatalogCode, normalizeBaseTitle } from './utils/normalize';
 import { CalendarView } from './components/CalendarView';
+import { MaayaView } from './components/MaayaView';
 import { CollectionView } from './components/CollectionView';
 import { BarcodeScannerView } from './components/BarcodeScannerView';
 import { ImporterView } from './components/ImporterView';
@@ -66,6 +77,12 @@ export const App: React.FC = () => {
   const [fromCache, setFromCache] = useState(false);
   const [fetchedAt, setFetchedAt] = useState('');
   const [fxRate, setFxRate] = useState<FxRateInfo | null>(() => getCachedJpyToUsdRate());
+
+  const [maayaFeed, setMaayaFeed] = useState<MaayaFeedPayload | null>(() => loadCachedMaayaFeed());
+  const [maayaLoading, setMaayaLoading] = useState(false);
+  const [maayaError, setMaayaError] = useState<string | undefined>(undefined);
+  const [maayaFromCache, setMaayaFromCache] = useState(false);
+  const [unseenMaayaSkus, setUnseenMaayaSkus] = useState<Set<string>>(() => new Set());
 
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -135,6 +152,45 @@ export const App: React.FC = () => {
   useEffect(() => {
     loadFeed(settings.dataUrl, false);
   }, [loadFeed, settings.dataUrl]);
+
+  const loadMaaya = useCallback(
+    async (urlOverride?: string, forceRefresh = false) => {
+      const targetUrl = urlOverride || settings.dataUrl;
+      setMaayaLoading(true);
+      const res = await fetchMaayaFeed(targetUrl, forceRefresh);
+      if (res.payload) {
+        setMaayaFeed(res.payload);
+        const priorSeen = loadSeenMaayaSkus();
+        if (priorSeen === null) {
+          // First visit: mark back-catalog as seen so only genuinely new releases alert later
+          saveSeenMaayaSkus(res.payload.items.map((it) => it.sku));
+          setUnseenMaayaSkus(new Set());
+        } else {
+          const newItems = res.payload.items.filter((it) => !priorSeen.has(it.sku));
+          setUnseenMaayaSkus(new Set(newItems.map((it) => it.sku)));
+          if (newItems.length > 0) {
+            fireMaayaBrowserNotification(newItems);
+          }
+        }
+      }
+      setMaayaFromCache(res.fromCache);
+      setMaayaError(res.error);
+      setMaayaLoading(false);
+    },
+    [settings.dataUrl]
+  );
+
+  useEffect(() => {
+    loadMaaya(settings.dataUrl, false);
+  }, [loadMaaya, settings.dataUrl]);
+
+  const handleMarkMaayaSeen = useCallback(() => {
+    if (!maayaFeed) return;
+    const prior = loadSeenMaayaSkus() || new Set<string>();
+    maayaFeed.items.forEach((it) => prior.add(it.sku));
+    saveSeenMaayaSkus(prior);
+    setUnseenMaayaSkus(new Set());
+  }, [maayaFeed]);
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => {
@@ -336,6 +392,71 @@ export const App: React.FC = () => {
     [commitCollection]
   );
 
+  const handleSetMaayaStatus = useCallback(
+    (release: MaayaRelease, status: ReleaseStatus) => {
+      commitCollection((prev) => {
+        const now = new Date().toISOString();
+        const calKey = `maaya:${release.id}`;
+        const cleanCat = cleanCatalogCode(release.catalog);
+        const existing = prev.find(
+          (it) =>
+            it.calendarId === calKey ||
+            (cleanCat && it.catalog && cleanCatalogCode(it.catalog) === cleanCat)
+        );
+
+        if (existing && !existing.deleted && existing.status === status) {
+          return prev.map((it) =>
+            it.id === existing.id ? { ...it, deleted: true, updatedAt: now } : it
+          );
+        }
+
+        if (existing) {
+          return prev.map((it) =>
+            it.id === existing.id
+              ? {
+                  ...it,
+                  status,
+                  deleted: false,
+                  purchaseDate:
+                    status === 'owned' && !it.purchaseDate ? now.slice(0, 10) : it.purchaseDate,
+                  updatedAt: now,
+                }
+              : it
+          );
+        }
+
+        const newItem: CollectionItem = {
+          id: `maaya-${release.id}`,
+          status,
+          source: 'calendar',
+          calendarId: calKey,
+          seriesKey: 'maayasakamoto',
+          title: release.title,
+          normalizedTitle: normalizeBaseTitle(release.title),
+          distributor: release.label || 'Flying Dog',
+          format: release.format,
+          edition: release.edition,
+          region: 'JP',
+          upc: '',
+          catalog: release.catalog,
+          releaseDate: release.date,
+          storeUrl: release.cdjapanUrl || release.hmvUrl,
+          purchaseDate: status === 'owned' ? now.slice(0, 10) : '',
+          pricePaid: '',
+          currency: 'JPY',
+          purchaseStore: '',
+          notes: '坂本真綾 / Maaya Sakamoto',
+          isLiveAction: false,
+          createdAt: now,
+          updatedAt: now,
+        };
+
+        return [newItem, ...prev];
+      });
+    },
+    [commitCollection]
+  );
+
   const activeOwnedCount = useMemo(
     () => getActiveCollection(collection).filter((it) => it.status === 'owned').length,
     [collection]
@@ -345,6 +466,12 @@ export const App: React.FC = () => {
 
   const navItems: Array<{ id: ActiveTab; label: string; icon: React.ReactNode; badge?: number }> = [
     { id: 'calendar', label: 'Calendar', icon: <CalendarDays size={17} /> },
+    {
+      id: 'maaya',
+      label: 'Maaya',
+      icon: <Sparkles size={17} />,
+      badge: unseenMaayaSkus.size || undefined,
+    },
     {
       id: 'collection',
       label: 'Collection',
@@ -444,6 +571,29 @@ export const App: React.FC = () => {
               });
             }}
             onSetStatus={handleSetCalendarStatus}
+            onEditItem={(item) =>
+              setModalState({ isOpen: true, mode: 'edit', initial: item })
+            }
+          />
+        )}
+
+        {activeTab === 'maaya' && (
+          <MaayaView
+            feed={maayaFeed}
+            collection={collection}
+            loading={maayaLoading}
+            error={maayaError}
+            fromCache={maayaFromCache}
+            jpyToUsd={fxRate?.rate ?? null}
+            unseenSkus={unseenMaayaSkus}
+            onRefresh={() => {
+              loadMaaya(settings.dataUrl, true);
+              fetchJpyToUsdRate(true).then((info) => {
+                if (info) setFxRate(info);
+              });
+            }}
+            onMarkAllSeen={handleMarkMaayaSeen}
+            onSetStatus={handleSetMaayaStatus}
             onEditItem={(item) =>
               setModalState({ isOpen: true, mode: 'edit', initial: item })
             }

@@ -593,7 +593,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               rel="noopener noreferrer"
                               className="btn btn-sm"
                             >
-                              {rel.altLink ? 'Rakuten' : isPreorder ? 'Pre-order' : 'Buy'}
+                              {rel.altLink
+                                ? /hmv\.co\.jp/i.test(rel.link)
+                                  ? 'HMV'
+                                  : 'Rakuten'
+                                : isPreorder
+                                  ? 'Pre-order'
+                                  : 'Buy'}
                               <ExternalLink size={13} />
                             </a>
                           )}

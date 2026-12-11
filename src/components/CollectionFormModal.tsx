@@ -43,7 +43,7 @@ interface CollectionFormModalProps {
   onDelete?: (id: string) => void;
 }
 
-const FORMATS: ReleaseFormat[] = ['4K UHD', 'Blu-ray', 'DVD', 'Multi', 'Other'];
+const FORMATS: ReleaseFormat[] = ['4K UHD', 'Blu-ray', 'DVD', 'CD', 'Vinyl', 'Book', 'Multi', 'Other'];
 const REGIONS: RegionCode[] = ['US', 'JP', 'UK', 'Free', 'Other'];
 const STATUSES: Array<{ value: ReleaseStatus; label: string }> = [
   { value: 'owned', label: 'Owned' },

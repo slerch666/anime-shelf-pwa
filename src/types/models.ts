@@ -1,4 +1,4 @@
-export type ReleaseFormat = '4K UHD' | 'Blu-ray' | 'DVD' | 'Multi' | 'Other';
+export type ReleaseFormat = '4K UHD' | 'Blu-ray' | 'DVD' | 'CD' | 'Vinyl' | 'Book' | 'Multi' | 'Other';
 
 export type RegionCode = 'US' | 'JP' | 'UK' | 'Free' | 'Other';
 
@@ -116,4 +116,28 @@ export interface SyncStatusState {
   };
 }
 
-export type ActiveTab = 'calendar' | 'collection' | 'scan' | 'import' | 'settings';
+export interface MaayaRelease {
+  id: string;
+  sku: string;
+  title: string;
+  format: ReleaseFormat;
+  edition: string;
+  date: string;
+  price: number | null;
+  currency: string;
+  catalog: string;
+  label: string;
+  hmvUrl: string;
+  cdjapanUrl: string;
+  firstSeen: string;
+}
+
+export interface MaayaFeedPayload {
+  artist: string;
+  artistEn: string;
+  updatedAt: string;
+  rssUrl: string;
+  items: MaayaRelease[];
+}
+
+export type ActiveTab = 'calendar' | 'maaya' | 'collection' | 'scan' | 'import' | 'settings';

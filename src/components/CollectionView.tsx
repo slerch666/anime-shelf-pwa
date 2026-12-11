@@ -230,6 +230,9 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
             <option value="4K UHD">4K UHD</option>
             <option value="Blu-ray">Blu-ray</option>
             <option value="DVD">DVD</option>
+            <option value="CD">CD</option>
+            <option value="Vinyl">Vinyl</option>
+            <option value="Book">Book</option>
             <option value="Multi">Multi</option>
             <option value="Other">Other</option>
           </select>
